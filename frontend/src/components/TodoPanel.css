@@ -1,0 +1,146 @@
+.todo-panel {
+  background: var(--bg-secondary, #f5f5f5);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.todo-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.todo-panel-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary, #333);
+}
+
+.todo-panel-progress {
+  font-size: 12px;
+  color: var(--text-secondary, #666);
+  background: var(--bg-tertiary, #e0e0e0);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.todo-progress-bar {
+  height: 6px;
+  background: var(--bg-tertiary, #e0e0e0);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.todo-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4caf50, #8bc34a);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-primary, #fff);
+  border-radius: 8px;
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+
+.todo-item:hover {
+  transform: translateX(4px);
+}
+
+.todo-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.todo-content {
+  flex: 1;
+  color: var(--text-primary, #333);
+}
+
+.todo-status {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+/* Status-specific styles */
+.todo-pending {
+  border-left: 3px solid #ff9800;
+}
+
+.todo-pending .todo-status {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.todo-in_progress {
+  border-left: 3px solid #2196f3;
+  background: rgba(33, 150, 243, 0.05);
+}
+
+.todo-in_progress .todo-status {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.todo-completed {
+  border-left: 3px solid #4caf50;
+  opacity: 0.8;
+}
+
+.todo-completed .todo-status {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.todo-completed .todo-content {
+  text-decoration: line-through;
+  color: var(--text-secondary, #666);
+}
+
+/* Dark theme support */
+[data-theme="dark"] .todo-panel {
+  background: #2a2a2a;
+}
+
+[data-theme="dark"] .todo-panel-title {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .todo-panel-progress {
+  background: #404040;
+  color: #bbb;
+}
+
+[data-theme="dark"] .todo-progress-bar {
+  background: #404040;
+}
+
+[data-theme="dark"] .todo-item {
+  background: #333;
+}
+
+[data-theme="dark"] .todo-content {
+  color: #e0e0e0;
+}
+
+[data-theme="dark"] .todo-completed .todo-content {
+  color: #888;
+}
