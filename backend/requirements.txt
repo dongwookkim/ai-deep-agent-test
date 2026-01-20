@@ -3,6 +3,7 @@ uvicorn[standard]==0.34.0
 langchain>=1.0.0
 langchain-openai>=1.0.0
 langgraph>=1.0.3
+deepagents>=0.1.0
 python-dotenv==1.0.1
 pydantic>=2.10.4
 pydantic-settings>=2.7.1

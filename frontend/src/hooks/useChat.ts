@@ -1,8 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import type { Message, WebSocketMessage, ToolCall, Todo } from '../types';
+import type { Message, WebSocketMessage, ToolCall, Todo, AgentType } from '../types';
 import { createWebSocket } from '../services/chatService';
 
-export const useChat = () => {
+export const useChat = (agentType: AgentType = 'supervisor') => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -10,14 +10,31 @@ export const useChat = () => {
   const wsRef = useRef<WebSocket | null>(null);
   const currentResponseRef = useRef<string>('');
   const currentToolCallsRef = useRef<ToolCall[]>([]);
+  const toolResultsRef = useRef<Map<string, string>>(new Map()); // tool_call_id -> result
+  const agentTypeRef = useRef<AgentType>(agentType);
+  const reconnectTimeoutRef = useRef<number | null>(null);
+  const connectWebSocketRef = useRef<(() => void) | null>(null);
+
+  // Update agentType ref when it changes
+  useEffect(() => {
+    agentTypeRef.current = agentType;
+  }, [agentType]);
 
   const connectWebSocket = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
+
+    // Clear any existing reconnect timeout
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
 
     wsRef.current = createWebSocket();
 
     wsRef.current.onmessage = (event) => {
       const data: WebSocketMessage = JSON.parse(event.data);
+
+      console.log('data', data);
 
       switch (data.type) {
         case 'start':
@@ -26,6 +43,7 @@ export const useChat = () => {
           }
           currentResponseRef.current = '';
           currentToolCallsRef.current = [];
+          toolResultsRef.current.clear();
           setTodos([]);
           setMessages((prev) => [
             ...prev,
@@ -45,13 +63,45 @@ export const useChat = () => {
             const toolCall: ToolCall = {
               name: data.tool_name,
               args: data.tool_args || {},
+              tool_call_id: data.tool_call_id,
             };
             currentToolCallsRef.current = [...currentToolCallsRef.current, toolCall];
             setMessages((prev) => {
               const updated = [...prev];
               const lastMessage = updated[updated.length - 1];
               if (lastMessage && lastMessage.role === 'assistant') {
-                lastMessage.toolCalls = currentToolCallsRef.current;
+                lastMessage.toolCalls = [...currentToolCallsRef.current];
+              }
+              return updated;
+            });
+          }
+          break;
+
+        case 'tool_result':
+          if (data.result && data.tool_call_id) {
+            // 도구 결과를 맵에 저장
+            toolResultsRef.current.set(data.tool_call_id, data.result);
+            
+            // 해당 도구 호출에 결과 연결
+            const toolCall = currentToolCallsRef.current.find(
+              (tc) => tc.tool_call_id === data.tool_call_id
+            );
+            if (toolCall) {
+              toolCall.result = data.result;
+            }
+            
+            // 메시지 업데이트
+            setMessages((prev) => {
+              const updated = [...prev];
+              const lastMessage = updated[updated.length - 1];
+              if (lastMessage && lastMessage.role === 'assistant' && lastMessage.toolCalls) {
+                const toolCalls = lastMessage.toolCalls.map((tc) => {
+                  if (tc.tool_call_id === data.tool_call_id) {
+                    return { ...tc, result: data.result };
+                  }
+                  return tc;
+                });
+                lastMessage.toolCalls = toolCalls;
               }
               return updated;
             });
@@ -86,6 +136,23 @@ export const useChat = () => {
           }
           break;
 
+        case 'step_change':
+          // 단계 변경 알림을 메시지로 추가
+          if (data.step && data.step_name && data.message) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `step-${Date.now()}`,
+                role: 'assistant',
+                content: `📋 **${data.step_name}**\n\n${data.message}`,
+                timestamp: new Date(),
+                toolCalls: [],
+                todos: [],
+              },
+            ]);
+          }
+          break;
+
         case 'end':
           setIsLoading(false);
           break;
@@ -97,9 +164,18 @@ export const useChat = () => {
     };
 
     wsRef.current.onclose = () => {
-      setTimeout(connectWebSocket, 1000);
+      reconnectTimeoutRef.current = window.setTimeout(() => {
+        if (wsRef.current?.readyState !== WebSocket.OPEN && connectWebSocketRef.current) {
+          connectWebSocketRef.current();
+        }
+      }, 1000);
     };
   }, []);
+
+  // Store connectWebSocket in ref
+  useEffect(() => {
+    connectWebSocketRef.current = connectWebSocket;
+  }, [connectWebSocket]);
 
   useEffect(() => {
     connectWebSocket();
@@ -127,6 +203,7 @@ export const useChat = () => {
           JSON.stringify({
             message: content.trim(),
             conversation_id: conversationId,
+            agent_type: agentTypeRef.current,
           })
         );
       }

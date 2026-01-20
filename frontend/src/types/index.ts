@@ -1,6 +1,8 @@
 export interface ToolCall {
   name: string;
   args: Record<string, unknown>;
+  result?: string;
+  tool_call_id?: string;
 }
 
 export interface Todo {
@@ -30,11 +32,29 @@ export interface ChatState {
   conversationId: string | null;
 }
 
+export type AgentType = 'supervisor' | 'handoff';
+
+export type ProposalStep = 'requirements_collector' | 'proposal_designer' | 'proposal_writer';
+
+export interface StepChangeData {
+  step: ProposalStep;
+  step_name: string;
+  message: string;
+  data?: Record<string, unknown>;
+}
+
 export interface WebSocketMessage {
-  type: 'start' | 'chunk' | 'end' | 'tool_call' | 'todos' | 'error';
+  type: 'start' | 'chunk' | 'end' | 'tool_call' | 'tool_result' | 'todos' | 'error' | 'step_change';
   content?: string;
   conversation_id?: string;
+  agent_type?: AgentType;
   tool_name?: string;
   tool_args?: Record<string, unknown>;
+  result?: string;
+  tool_call_id?: string;
   todos?: Todo[];
+  step?: ProposalStep;
+  step_name?: string;
+  message?: string;
+  data?: Record<string, unknown>;
 }

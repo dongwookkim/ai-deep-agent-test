@@ -20,7 +20,7 @@ from langchain.agents.middleware import (
 )
 from langchain.tools import tool
 from langchain_openai import AzureChatOpenAI
-from langchain.messages import HumanMessage, ToolMessage
+from langchain.messages import HumanMessage, ToolMessage, AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
@@ -178,43 +178,34 @@ SUPERVISOR_SYSTEM_PROMPT = """당신은 전문 도구들을 활용하는 AI 어�
 
 ## 사용 가능한 도구
 
-1. **search_web**: 웹 검색
+1. **write_todos**: 작업 계획 및 진행 상황 관리
+   - 사용 시점: 3단계 이상의 복잡한 작업을 수행할 때
+   - 반드시 다른 도구를 사용하기 전에 먼저 작업 계획을 수립하세요
+
+2. **search_web**: 웹 검색
    - 사용 시점: 검색, 조사, 최신 정보, 뉴스, 사실 확인이 필요할 때
 
-2. **analyze_rfp**: RFP 분석
+3. **analyze_rfp**: RFP 분석
    - 사용 시점: 제안요청서 분석, 요구사항 추출, 문서 분석이 필요할 때
 
-3. **write_report**: 보고서 작성
+4. **write_report**: 보고서 작성
    - 사용 시점: 비즈니스/기술/분석/연구 보고서 작성이 필요할 때
 
 ## 규칙
 
+- **복잡한 작업(3단계 이상)은 반드시 write_todos로 작업 계획을 먼저 수립하세요**
 - 사용자가 검색, 조사, 찾아달라고 하면 반드시 search_web 도구를 사용하세요
 - 사용자가 RFP나 제안요청서를 언급하면 반드시 analyze_rfp 도구를 사용하세요
 - 사용자가 보고서, 리포트, 분석서 작성을 요청하면 반드시 write_report 도구를 사용하세요
 - 도구를 사용할 수 있는 상황에서는 항상 도구를 사용하세요
-"""
 
-# TodoListMiddleware 커스텀 프롬프트
-TODO_SYSTEM_PROMPT = """## `write_todos` - 작업 진행 상황 관리
+## 작업 진행 방식
 
-복잡한 작업(3단계 이상)을 수행할 때 write_todos 도구를 사용하여 진행 상황을 추적하세요.
-
-### 사용 규칙
-1. **작업 시작**: 할 일 목록을 작성하고 첫 번째 항목을 "in_progress"로 표시
-2. **단계 완료**: 각 단계를 완료할 때마다 즉시 상태를 "completed"로 업데이트
-3. **다음 단계**: 완료 후 다음 항목을 "in_progress"로 변경
-4. **최종 완료**: 최종 응답을 보내기 전에 반드시 마지막 항목을 "completed"로 표시
-
-### 상태값
-- pending: 대기 중
-- in_progress: 진행 중
-- completed: 완료
-
-### 중요 사항
-- write_todos는 한 번에 하나씩만 호출하세요 (병렬 호출 금지)
-- 모든 작업이 끝나면 모든 todo가 "completed" 상태여야 합니다
-- 간단한 작업(3단계 미만)에는 사용하지 마세요
+복잡한 요청을 받으면:
+1. write_todos로 작업 목록 생성 (첫 번째 항목을 "in_progress"로 설정)
+2. 각 단계를 수행하며 완료 시 해당 항목을 "completed"로 업데이트
+3. 다음 항목을 "in_progress"로 변경
+4. 모든 작업 완료 후 최종 응답 제공
 """
 
 
@@ -243,8 +234,6 @@ class SupervisorAgent:
             write_report,
         ]
 
-       
-
         # Create the supervisor agent with sub-agent tools and middleware
         self.agent = create_agent(
             model=self.model,
@@ -253,9 +242,9 @@ class SupervisorAgent:
             checkpointer=self.checkpointer,
             middleware=[
                 log_user_query,
-                log_model_calls,
+                # log_model_calls,
                 log_tool_calls,
-                TodoListMiddleware(system_prompt=TODO_SYSTEM_PROMPT),
+                TodoListMiddleware(),
             ],
         )
 
@@ -311,18 +300,34 @@ class SupervisorAgent:
                     # messages 스트림: (message_chunk, metadata) 튜플
                     message_chunk, metadata = data
 
-                    # 도구 호출 감지
+                    # 도구 호출 감지 (AIMessage 또는 AIMessageChunk)
                     if hasattr(message_chunk, "tool_calls") and message_chunk.tool_calls:
                         for tool_call in message_chunk.tool_calls:
                             yield {
                                 "type": "tool_call",
                                 "tool_name": tool_call.get("name", ""),
                                 "tool_args": tool_call.get("args", {}),
+                                "tool_call_id": tool_call.get("id", ""),
+                            }
+
+                    # 도구 실행 결과 감지 (ToolMessage)
+                    if isinstance(message_chunk, ToolMessage) or (
+                        hasattr(message_chunk, "type") and message_chunk.type == "tool"
+                    ):
+                        tool_result = getattr(message_chunk, "content", "")
+                        tool_call_id = getattr(message_chunk, "tool_call_id", "")
+                        
+                        if tool_result:
+                            yield {
+                                "type": "tool_result",
+                                "result": str(tool_result),
+                                "tool_call_id": tool_call_id,
                             }
 
                     # AI 응답 콘텐츠
                     if hasattr(message_chunk, "content") and message_chunk.content:
-                        if message_chunk.type == "AIMessageChunk":
+                        message_type = getattr(message_chunk, "type", None)
+                        if message_type == "AIMessageChunk" or isinstance(message_chunk, AIMessage):
                             yield {
                                 "type": "content",
                                 "content": message_chunk.content,
@@ -330,12 +335,9 @@ class SupervisorAgent:
 
                 elif stream_type == "updates":
                     # updates 스트림: 상태 업데이트 (todos 포함)
-                    logger.debug(f"[Updates 스트림] data type: {type(data)}, data: {data}")
                     if isinstance(data, dict):
                         for node_name, node_data in data.items():
-                            logger.debug(f"[Updates] node: {node_name}, node_data type: {type(node_data)}")
                             if isinstance(node_data, dict):
-                                logger.debug(f"[Updates] node_data keys: {node_data.keys()}")
                                 if "todos" in node_data:
                                     todos = node_data["todos"]
                                     logger.info(f"[Todos 감지] {todos}")

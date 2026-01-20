@@ -135,13 +135,14 @@
 
 .tool-call-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
   background: var(--bg-code);
-  padding: 6px 12px;
-  border-radius: 16px;
+  padding: 12px;
+  border-radius: 12px;
   font-size: 13px;
   animation: toolCallFadeIn 0.3s ease;
+  border: 1px solid var(--border-color);
 }
 
 @keyframes toolCallFadeIn {
@@ -155,17 +156,115 @@
   }
 }
 
+.tool-call-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .tool-call-label {
   font-weight: 600;
   color: var(--accent-color);
   white-space: nowrap;
 }
 
+.tool-call-status {
+  font-size: 11px;
+  color: var(--accent-color);
+  font-weight: 500;
+}
+
 .tool-call-args {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.tool-call-args-label {
+  font-size: 11px;
   color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.tool-call-args-value {
+  color: var(--text-primary);
   font-size: 12px;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tool-call-arg-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.tool-call-arg-key {
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 80px;
+  flex-shrink: 0;
+}
+
+.tool-call-arg-value {
+  color: var(--text-primary);
+  flex: 1;
+}
+
+.tool-call-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  margin-top: 4px;
+}
+
+.tool-call-result-label {
+  font-size: 11px;
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+.tool-call-result-content {
+  color: var(--text-primary);
+  font-size: 12px;
+  background: var(--bg-primary);
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Step Change Messages */
+.message-item.step-change {
+  margin: 16px auto;
+}
+
+.message-item.step-change .message-content {
+  background: linear-gradient(135deg, var(--accent-light), rgba(26, 115, 232, 0.15));
+  border: 2px solid var(--accent-color);
+  border-left: 4px solid var(--accent-color);
+  padding: 16px 20px;
+  font-weight: 500;
+}
+
+.message-item.step-change .message-content strong {
+  color: var(--accent-color);
+  font-size: 16px;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.message-item.step-change .message-content p {
+  margin: 0;
+  color: var(--text-primary);
 }
